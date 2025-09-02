@@ -1,0 +1,251 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>Waybar Configurator</title>
+    <style>
+        body {
+            /* Use a Nerd Font to ensure icons render correctly */
+            font-family: "FiraCode Nerd Font", "DejaVu Sans Mono", monospace;
+            background-color: #282c34;
+            color: #abb2bf;
+            margin: 0;
+            padding: 2em;
+        }
+        h1, h2 { color: #61afef; border-bottom: 2px solid #3b4048; padding-bottom: 10px; }
+        .container { max-width: 1200px; margin: auto; }
+        .grid-container { display: grid; grid-template-columns: 1fr 1fr; gap: 2em; margin-top: 2em; }
+        .control-panel, .style-editor { background-color: #21252b; padding: 1.5em; border-radius: 8px; }
+        label { display: block; margin-bottom: 5px; font-weight: bold; color: #98c379; }
+        input, select, button { width: 100%; padding: 10px; margin-bottom: 1em; background-color: #3b4048; color: #abb2bf; border: 1px solid #181a1f; border-radius: 4px; box-sizing: border-box; font-family: inherit; font-size: 14px; }
+        input[type="color"] { padding: 2px; height: 35px; }
+        button { background-color: #61afef; color: #21252b; font-weight: bold; cursor: pointer; transition: background-color 0.2s; }
+        button:hover { background-color: #5295c9; }
+        .preview-container { margin-top: 2em; }
+        #preview { display: flex; justify-content: space-between; align-items: center; min-height: 40px; padding: 5px 10px; transition: all 0.2s ease-in-out; border: 2px solid #3b4048; border-radius: 8px; }
+        .module-group { display: flex; gap: 10px; align-items: center; }
+        .preview-module { padding: 5px 10px; transition: all 0.2s ease-in-out; white-space: nowrap; }
+        .module-style-card { background-color: #2c323c; border: 1px solid #3b4048; border-radius: 6px; padding: 1em; margin-bottom: 1em; }
+        .module-style-card h3 { margin-top: 0; color: #e5c07b; }
+        .style-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 1em; }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <h1>Waybar Configurator</h1>
+
+    <div class="preview-container">
+        <h2>Preview</h2>
+        <div id="preview">
+            <div id="preview-left" class="module-group"></div>
+            <div id="preview-center" class="module-group"></div>
+            <div id="preview-right" class="module-group"></div>
+        </div>
+    </div>
+
+    <div class="grid-container">
+        <div class="control-panel">
+            <h2>Controls</h2>
+            <div>
+                <label for="module-select">Available Modules</label>
+                <select id="module-select"></select>
+                <label for="position-select">Position</label>
+                <select id="position-select">
+                    <option value="left">Left</option>
+                    <option value="center">Center</option>
+                    <option value="right">Right</option>
+                </select>
+                <button id="add-module-btn">Add Module</button>
+            </div>
+            <hr>
+            <h3>Global Bar Styles</h3>
+            <div class="style-grid">
+                <div><label for="bar-bg-color">Background</label><input type="color" id="bar-bg-color" value="#21252b"></div>
+                <div><label for="bar-text-color">Text Color</label><input type="color" id="bar-text-color" value="#abb2bf"></div>
+                <div><label for="bar-border-width">Border Width (px)</label><input type="number" id="bar-border-width" value="0" min="0"></div>
+                 <div><label for="bar-border-radius">Border Radius (px)</label><input type="number" id="bar-border-radius" value="8" min="0"></div>
+                <div><label for="bar-border-color">Border Color</label><input type="color" id="bar-border-color" value="#61afef"></div>
+            </div>
+        </div>
+
+        <div class="style-editor">
+            <h2>Module Styles</h2>
+            <div id="module-style-editors">
+                <p>Add a module to see its style options here.</p>
+            </div>
+        </div>
+    </div>
+
+    <button id="save-btn" style="width: 100%; margin-top: 2em; padding: 15px; font-size: 1.2em;">Generate & Save Files</button>
+    <p id="save-status"></p>
+</div>
+
+<script>
+    // --- INITIALIZATION ---
+    // CORRECTED LINE: This now correctly parses the JSON object from the template
+    const modulePresets = {{ presets|tojson|safe }};
+    const state = {
+        modules: { left: [], center: [], right: [] },
+        styles: { global: {}, modules: {} }
+    };
+
+    const moduleSelect = document.getElementById('module-select');
+    Object.keys(modulePresets).forEach(name => {
+        const option = document.createElement('option');
+        option.value = name;
+        const icon = getIconFromFormat(name);
+        option.textContent = `${icon} ${name}`;
+        moduleSelect.appendChild(option);
+    });
+
+    // --- EVENT LISTENERS ---
+    document.getElementById('add-module-btn').addEventListener('click', addModule);
+    document.getElementById('save-btn').addEventListener('click', saveConfiguration);
+
+    ['bar-bg-color', 'bar-text-color', 'bar-border-width', 'bar-border-radius', 'bar-border-color'].forEach(id => {
+        document.getElementById(id).addEventListener('input', updateAndRender);
+    });
+
+    // --- HELPER FUNCTIONS ---
+    function getIconFromFormat(moduleName) {
+        const preset = modulePresets[moduleName];
+        if (!preset || !preset.format) return ''; // Return a question mark icon if no format string
+        const match = preset.format.match(/^([^{]+)/); // Get text before the first '{'
+        return match ? match[1].trim() : ''; // Generic module icon
+    }
+
+    // --- CORE FUNCTIONS ---
+    function addModule() {
+        const moduleName = moduleSelect.value;
+        const position = document.getElementById('position-select').value;
+
+        if (state.modules[position].includes(moduleName)) {
+            alert(`Module "${moduleName}" is already in the ${position} position.`);
+            return;
+        }
+        state.modules[position].push(moduleName);
+        if (!state.styles.modules[moduleName]) {
+            state.styles.modules[moduleName] = {};
+            createModuleStyleEditor(moduleName);
+        }
+        updateAndRender();
+    }
+
+    function createModuleStyleEditor(moduleName) {
+        const container = document.getElementById('module-style-editors');
+        if (container.querySelector('p')) container.innerHTML = '';
+
+        const card = document.createElement('div');
+        card.className = 'module-style-card';
+        card.dataset.moduleName = moduleName;
+        const icon = getIconFromFormat(moduleName);
+        card.innerHTML = `
+            <h3>${icon} ${moduleName}</h3>
+            <div class="style-grid">
+                <div><label>Background</label><input type="color" class="style-input" data-prop="backgroundColor" value="#282c34"></div>
+                <div><label>Text Color</label><input type="color" class="style-input" data-prop="color" value="#98c379"></div>
+                <div><label>Border Width</label><input type="number" min="0" class="style-input" data-prop="borderWidth" value="0"></div>
+                <div><label>Border Radius</label><input type="number" min="0" class="style-input" data-prop="borderRadius" value="5"></div>
+                <div><label>Border Color</label><input type="color" class="style-input" data-prop="borderColor" value="#98c379"></div>
+            </div>
+        `;
+        container.appendChild(card);
+
+        card.querySelectorAll('.style-input').forEach(input => {
+            input.addEventListener('input', () => updateAndRender());
+        });
+    }
+
+    function updateState() {
+        const borderWidth = document.getElementById('bar-border-width').value;
+        state.styles.global = {
+            backgroundColor: document.getElementById('bar-bg-color').value,
+            color: document.getElementById('bar-text-color').value,
+            border: borderWidth > 0 ? `${borderWidth}px solid ${document.getElementById('bar-border-color').value}` : 'none',
+            borderRadius: `${document.getElementById('bar-border-radius').value}px`
+        };
+
+        document.querySelectorAll('.module-style-card').forEach(card => {
+            const moduleName = card.dataset.moduleName;
+            const mBorderWidth = card.querySelector('[data-prop="borderWidth"]').value;
+            state.styles.modules[moduleName] = {
+                backgroundColor: card.querySelector('[data-prop="backgroundColor"]').value,
+                color: card.querySelector('[data-prop="color"]').value,
+                borderRadius: card.querySelector('[data-prop="borderRadius"]').value,
+                border: mBorderWidth > 0 ? `${mBorderWidth}px solid ${card.querySelector('[data-prop="borderColor"]').value}` : 'none',
+                padding: '0 10px',
+                margin: '5px'
+            };
+        });
+    }
+
+    function renderPreview() {
+        const previewBar = document.getElementById('preview');
+        Object.assign(previewBar.style, state.styles.global);
+
+        ['left', 'center', 'right'].forEach(pos => {
+            const groupContainer = document.getElementById(`preview-${pos}`);
+            groupContainer.innerHTML = '';
+            state.modules[pos].forEach(name => {
+                const moduleDiv = document.createElement('div');
+                moduleDiv.className = 'preview-module';
+                const icon = getIconFromFormat(name);
+                moduleDiv.textContent = `${icon} ...`; // Show icon and placeholder text
+                
+                if (state.styles.modules[name]) {
+                    Object.assign(moduleDiv.style, state.styles.modules[name]);
+                }
+                groupContainer.appendChild(moduleDiv);
+            });
+        });
+    }
+
+    function updateAndRender() {
+        updateState();
+        renderPreview();
+    }
+    
+    async function saveConfiguration() {
+        // ... (save logic is unchanged)
+        const statusEl = document.getElementById('save-status');
+        statusEl.textContent = 'Saving...';
+        const payload = {
+            config: {
+                modulesLeft: state.modules.left,
+                modulesCenter: state.modules.center,
+                modulesRight: state.modules.right,
+                moduleDefinitions: {}
+            },
+            styles: state.styles
+        };
+        const allModules = [...state.modules.left, ...state.modules.center, ...state.modules.right];
+        allModules.forEach(name => {
+            if (modulePresets[name]) {
+                payload.config.moduleDefinitions[name] = modulePresets[name];
+            }
+        });
+
+        try {
+            const response = await fetch('/save', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(payload)
+            });
+            const result = await response.json();
+            if (response.ok) {
+                statusEl.textContent = `Success! ${result.message}`;
+                statusEl.style.color = '#98c379';
+            } else { throw new Error(result.message); }
+        } catch (error) {
+            statusEl.textContent = `Error: ${error.message}`;
+            statusEl.style.color = '#e06c75';
+        }
+    }
+
+    // --- INITIAL RENDER ---
+    updateAndRender();
+</script>
+
+</body>
+</html>

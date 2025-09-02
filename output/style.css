@@ -1,0 +1,38 @@
+* {
+    /* Set your Nerd Font here */
+    font-family: "FiraCode Nerd Font", sans-serif;
+}
+
+window#waybar {
+    background-color: #4576bf;
+    color: #abb2bf;
+    border: none;
+    border-radius: 8px;
+}
+
+#clock {
+    background-color: #282c34;
+    color: #98c379;
+    border: 2px solid #98c379;
+    border-radius: 5px;
+    padding: 0 10px;
+    margin: 5px;
+}
+
+#cpu {
+    background-color: #282c34;
+    color: #98c379;
+    border: none;
+    border-radius: 5px;
+    padding: 0 10px;
+    margin: 5px;
+}
+
+#workspaces {
+    background-color: #282c34;
+    color: #98c379;
+    border: none;
+    border-radius: 5px;
+    padding: 0 10px;
+    margin: 5px;
+}

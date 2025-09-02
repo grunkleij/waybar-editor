@@ -1,0 +1,28 @@
+{
+    "modules-left": [
+        "clock",
+        "cpu"
+    ],
+    "modules-center": [
+        "hyprland/workspaces"
+    ],
+    "modules-right": [],
+    "clock": {
+        "format": "\uf017 {:%H:%M}",
+        "format-alt": "\uf073 {:%d/%m/%Y}",
+        "tooltip-format": "<big>{:%A, %d %B %Y}</big>"
+    },
+    "cpu": {
+        "format": "\uf2db {usage}%",
+        "interval": 1,
+        "tooltip": true
+    },
+    "hyprland/workspaces": {
+        "format": "{icon}",
+        "format-icons": {
+            "active": "\uf192",
+            "default": "\uf111"
+        },
+        "on-click": "activate"
+    }
+}
